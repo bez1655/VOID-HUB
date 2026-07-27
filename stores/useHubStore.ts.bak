@@ -1,0 +1,120 @@
+import { create } from 'zustand';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as SecureStore from 'expo-secure-store';
+
+const PIN_KEY = 'void_x_pin';
+const FAVORITES_KEY = 'void_x_favorites';
+
+// Описываем интерфейс нашего стора
+type HubStore = {
+  // Состояния приложения
+  isHydrated: boolean;
+  isUnlocked: boolean;
+  pinLength: number;
+  
+  // Данные
+  searchQuery: string;
+  favorites: number[]; // Используем number[], так как в нашей базе id — это числа
+  
+  // Экшены данных
+  hydrate: () => Promise<void>;
+  setSearchQuery: (value: string) => void;
+  addFavorite: (siteId: number) => Promise<void>;
+  removeFavorite: (siteId: number) => Promise<void>;
+  toggleFavorite: (siteId: number) => Promise<void>;
+  
+  // Экшены безопасности
+  unlockWithPin: (pin: string) => Promise<boolean>;
+  unlockWithBiometrics: () => Promise<boolean>;
+  lockApp: () => void;
+};
+
+export const useHubStore = create<HubStore>((set, get) => ({
+  isHydrated: false,
+  isUnlocked: false,
+  pinLength: 4,
+  searchQuery: '',
+  favorites: [],
+
+  // Восстановление данных при запуске приложения
+  hydrate: async () => {
+    try {
+      const savedFavorites = await SecureStore.getItemAsync(FAVORITES_KEY);
+      set({ favorites: savedFavorites ? JSON.parse(savedFavorites) : [] });
+
+      const existingPin = await SecureStore.getItemAsync(PIN_KEY);
+      if (!existingPin) {
+        await SecureStore.setItemAsync(PIN_KEY, '1234'); // Пин-код по умолчанию
+      }
+    } finally {
+      set({ isHydrated: true });
+    }
+  },
+
+  setSearchQuery: (value) => set({ searchQuery: value }),
+
+  // Добавление в избранное с сохранением в защищенное хранилище
+  addFavorite: async (siteId) => {
+    const current = get().favorites;
+    if (current.includes(siteId)) return;
+    
+    const next = [...current, siteId];
+    set({ favorites: next });
+    await SecureStore.setItemAsync(FAVORITES_KEY, JSON.stringify(next));
+  },
+
+  // Удаление из избранного (используется на экране Избранное)
+  removeFavorite: async (siteId) => {
+    const current = get().favorites;
+    const next = current.filter((id) => id !== siteId);
+    
+    set({ favorites: next });
+    await SecureStore.setItemAsync(FAVORITES_KEY, JSON.stringify(next));
+  },
+
+  // Переключение избранного (используется в карточках)
+  toggleFavorite: async (siteId) => {
+    const current = get().favorites;
+    const next = current.includes(siteId)
+      ? current.filter((id) => id !== siteId)
+      : [...current, siteId];
+
+    set({ favorites: next });
+    await SecureStore.setItemAsync(FAVORITES_KEY, JSON.stringify(next));
+  },
+
+  // Разблокировка пин-кодом
+  unlockWithPin: async (pin) => {
+    const savedPin = await SecureStore.getItemAsync(PIN_KEY);
+    const isValid = pin === (savedPin ?? '1234');
+    if (isValid) {
+      set({ isUnlocked: true });
+    }
+    return isValid;
+  },
+
+  // Разблокировка по биометрии (FaceID/Отпечаток)
+  unlockWithBiometrics: async () => {
+    const hasHardware = await LocalAuthentication.hasHardwareAsync();
+    const enrolled = await LocalAuthentication.isEnrolledAsync();
+
+    if (!hasHardware || !enrolled) return false;
+
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: 'Разблокировать VOID X',
+      fallbackLabel: 'Ввести PIN-код',
+      cancelLabel: 'Отмена',
+      disableDeviceFallback: false,
+    });
+
+    if (result.success) {
+      set({ isUnlocked: true });
+      return true;
+    }
+
+    return false;
+  },
+
+  // Ручная блокировка приложения
+  lockApp: () => set({ isUnlocked: false }),
+}));

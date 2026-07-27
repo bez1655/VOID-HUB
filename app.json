@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "VOID X",
+    "slug": "void-x",
+    "version": "1.0.0",
+    "scheme": "voidx",
+    "web": {
+      "bundler": "metro"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0c0173dc-e954-43ca-9dd2-52097bf49b12"
+      }
+    },
+    "android": {
+      "package": "com.bez.void_x"
+    }
+  }
+}

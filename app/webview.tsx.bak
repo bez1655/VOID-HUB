@@ -1,0 +1,64 @@
+import React from 'react';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
+// Стилизованное описание из первого варианта, переписанное под наш дизайн
+function getAiDescription(siteName: string) {
+  return `Грязный ИИ-анализ: ${siteName} — это хардкорная площадка для взрослых. Соблюдай осторожность, не ведись на рекламу хуйни, уважай приватность и просто наслаждайся процессом, извращенец.`;
+}
+
+export default function WebviewScreen() {
+  const { url } = useLocalSearchParams<{ url?: string }>();
+  const router = useRouter();
+
+  // Если вдруг URL не передался
+  if (!url) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#0A0A0A] px-6">
+        <Ionicons name="warning" color="#ff1744" size={48} />
+        <Text className="mt-4 text-2xl font-bold text-white">Ссылка не найдена, бля</Text>
+        <TouchableOpacity 
+          onPress={() => router.back()} 
+          className="mt-6 bg-[#1A1A1A] px-6 py-3 rounded-xl border border-[#ff1744]/30"
+        >
+          <Text className="text-[#ff1744] text-lg font-bold">Вернуться назад</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  // Извлекаем название сайта из URL для генерации красивого заголовка
+  const domainMatch = url.match(/https?:\/\/(?:www\.)?([^/]+)/);
+  const siteName = domainMatch ? domainMatch[1].split('.')[0].toUpperCase() : 'ЭТОТ САЙТ';
+
+  return (
+    <View className="flex-1 bg-[#0A0A0A]">
+      {/* Кастомный Header с AI-описанием (взято из Source 8) и кнопкой назад */}
+      <View className="border-b border-[#ff1744]/30 bg-[#1A1A1A] px-5 py-4 pt-12 flex-row items-center">
+        <TouchableOpacity onPress={() => router.back()} className="mr-4 p-2">
+          <Ionicons name="arrow-back" size={28} color="#ff1744" />
+        </TouchableOpacity>
+        <View className="flex-1">
+          <Text className="text-sm font-bold uppercase tracking-widest text-[#ff1744]">
+            AI АНАЛИЗ
+          </Text>
+          <Text className="mt-1 text-xs leading-5 text-white/70">
+            {getAiDescription(siteName)}
+          </Text>
+        </View>
+      </View>
+
+      {/* Сам браузер с настройками из первого варианта */}
+      <WebView
+        source={{ uri: url }}
+        style={{ flex: 1, backgroundColor: '#0A0A0A' }}
+        startInLoadingState={true}
+        javaScriptEnabled={true}
+        domStorageEnabled={true}
+        allowsBackForwardNavigationGestures={true}
+      />
+    </View>
+  );
+}
